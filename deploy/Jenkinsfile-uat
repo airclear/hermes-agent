@@ -1,0 +1,69 @@
+pipeline {
+    agent any
+    parameters {
+        choice(choices: ['uat'], description: '选择构建环境', name: 'profile')
+        string(defaultValue: "", description: 'Docker 镜像 Tag (留空则自动生成 yyyyMMddHHmm)', name: 'tag')
+        booleanParam(defaultValue: false, description: '是否重新构建前端资源 (TUI/Web)', name: 'BUILD_ASSETS')
+    }
+    environment {
+        DEPLOYMENT_NAME = "hermes-agent"
+        MIRROR_URI = "registry-vpc.cn-beijing.aliyuncs.com/tianchuang_registry/"
+
+        IMAGE_TAG = "${params.tag ?: new Date().format('yyyyMMddHHmm')}"
+        DOCKER_IMAGE = "${MIRROR_URI}${DEPLOYMENT_NAME}:${IMAGE_TAG}"
+    }
+    options {
+        timeout(time: 1, unit: 'HOURS')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+    stages {
+        stage('Environment Summary') {
+            steps {
+                script {
+                    echo "Profile: ${params.profile}"
+                    echo "Tag: ${params.tag}"
+                    echo "Full Image: ${DOCKER_IMAGE}"
+                    echo "Build Assets: ${params.BUILD_ASSETS}"
+                }
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build Image') {
+            steps {
+                echo "Building Hermes Agent image from Dockerfile.dev..."
+                sh """
+                    docker build \
+                        -f Dockerfile.dev \
+                        --build-arg BUILD_ASSETS=${params.BUILD_ASSETS ? '1' : '0'} \
+                        -t ${DOCKER_IMAGE} \
+                        .
+                """
+            }
+        }
+
+        stage('Push Image') {
+            steps {
+                echo "Pushing image to registry: ${DOCKER_IMAGE}"
+                sh "docker push ${DOCKER_IMAGE}"
+            }
+        }
+    }
+    post {
+        success {
+            echo "构建成功: ${DOCKER_IMAGE}"
+        }
+        failure {
+            echo "构建失败"
+        }
+        always {
+            sh "docker rmi ${DOCKER_IMAGE} || true"
+            cleanWs()
+        }
+    }
+}
