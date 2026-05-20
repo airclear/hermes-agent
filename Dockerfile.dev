@@ -22,20 +22,18 @@ USER root
 COPY --chown=hermes:hermes . /opt/hermes/
 
 # Rebuild terminal UI and dashboard assets — only needed when you've
-# changed ui-tui/ or web/ source.  On by default so the image is always
-# consistent; set BUILD_ASSETS=0 to skip for Python-only changes.
-ARG BUILD_ASSETS=1
+# changed ui-tui/ or web/ source.  Set BUILD_ASSETS=1 (or omit, default).
+# When BUILD_ASSETS=0, this entire RUN is a no-op (~0s).
+ARG BUILD_ASSETS=0
 RUN if [ "$BUILD_ASSETS" = "1" ]; then \
       echo "Rebuilding TUI and web assets..." && \
       cd /opt/hermes/ui-tui && npm run build && \
-      cd /opt/hermes/web && npm run build; \
+      cd /opt/hermes/web && npm run build && \
+      echo "Fixing ownership of build artifacts..." && \
+      chown -R hermes:hermes /opt/hermes/.venv /opt/hermes/ui-tui /opt/hermes/node_modules; \
     else \
       echo "Skipping asset rebuild (BUILD_ASSETS=0)"; \
     fi
-
-# Ensure the hermes user can still write to .venv (needed by lazy_deps.py
-# for first-use platform package installs).
-RUN chown -R hermes:hermes /opt/hermes/.venv /opt/hermes/ui-tui /opt/hermes/node_modules
 
 # Runtime — same as the official image
 ENV HERMES_HOME=/opt/data
