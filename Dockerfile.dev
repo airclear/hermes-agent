@@ -1,0 +1,43 @@
+# Development Dockerfile — extends the official published image with local
+# source changes so you don't have to rebuild from scratch every time.
+#
+# Build:
+#   docker build -f Dockerfile.dev -t hermes-agent:dev .
+#
+# Run:
+#   docker run -it --rm -v hermes-data:/opt/data hermes-agent:dev
+#
+# If you only changed Python code (run_agent.py, cli.py, tools/*.py, etc.)
+# the COPY is enough — the image uses an editable install so Python picks
+# up your changes immediately.  If you changed ui-tui/ or web/ source, set
+# BUILD_ASSETS=true to rebuild them.
+
+FROM nousresearch/hermes-agent:main
+
+# Switch to root to overwrite files in /opt/hermes
+USER root
+
+# Copy your changed source tree on top of the installed one.
+# .dockerignore excludes node_modules, .venv, .git, etc. so this is fast.
+COPY --chown=hermes:hermes . /opt/hermes/
+
+# Rebuild terminal UI and dashboard assets — only needed when you've
+# changed ui-tui/ or web/ source.  On by default so the image is always
+# consistent; set BUILD_ASSETS=0 to skip for Python-only changes.
+ARG BUILD_ASSETS=1
+RUN if [ "$BUILD_ASSETS" = "1" ]; then \
+      echo "Rebuilding TUI and web assets..." && \
+      cd /opt/hermes/ui-tui && npm run build && \
+      cd /opt/hermes/web && npm run build; \
+    else \
+      echo "Skipping asset rebuild (BUILD_ASSETS=0)"; \
+    fi
+
+# Ensure the hermes user can still write to .venv (needed by lazy_deps.py
+# for first-use platform package installs).
+RUN chown -R hermes:hermes /opt/hermes/.venv /opt/hermes/ui-tui /opt/hermes/node_modules
+
+# Runtime — same as the official image
+ENV HERMES_HOME=/opt/data
+VOLUME [ "/opt/data" ]
+ENTRYPOINT [ "/usr/bin/tini", "-g", "--", "/opt/hermes/docker/entrypoint.sh" ]
