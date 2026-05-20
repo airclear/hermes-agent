@@ -12,7 +12,7 @@
 # up your changes immediately.  If you changed ui-tui/ or web/ source, set
 # BUILD_ASSETS=true to rebuild them.
 
-FROM docker.1ms.run/nousresearch/hermes-agent:sha-e2fd462ebe7dfd13663270b6f3dff6360d2ad297
+FROM registry-vpc.cn-beijing.aliyuncs.com/basics/hermes-agent:sha-80374d4dd97368d00f55c551bdbfc0fab0f011a8
 
 # Switch to root to overwrite files in /opt/hermes
 USER root
