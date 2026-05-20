@@ -12,7 +12,7 @@
 # up your changes immediately.  If you changed ui-tui/ or web/ source, set
 # BUILD_ASSETS=true to rebuild them.
 
-FROM nousresearch/hermes-agent:main
+FROM nousresearch/hermes-agent:sha-e2fd462ebe7dfd13663270b6f3dff6360d2ad297
 
 # Switch to root to overwrite files in /opt/hermes
 USER root
