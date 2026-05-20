@@ -974,6 +974,7 @@ class APIServerAdapter(BasePlatformAdapter):
         tool_start_callback=None,
         tool_complete_callback=None,
         gateway_session_key: Optional[str] = None,
+        user_id: Optional[str] = None,
     ) -> Any:
         """
         Create an AIAgent instance using the gateway's runtime config.
@@ -989,6 +990,11 @@ class APIServerAdapter(BasePlatformAdapter):
         key is meant to persist across transcripts so long-term memory
         providers (e.g. Honcho) can scope their per-chat state correctly
         — matching the semantics of the native gateway's ``session_key``.
+
+        ``user_id`` is an optional caller-supplied identity (via
+        ``X-Hermes-User-Id`` header) forwarded to MCP tools via the
+        ``meta`` field of CallToolRequest, so MCP servers can attribute
+        tool calls to specific users.
         """
         from run_agent import AIAgent
         from gateway.run import _resolve_runtime_agent_kwargs, _resolve_gateway_model, _load_gateway_config, GatewayRunner
@@ -1017,6 +1023,7 @@ class APIServerAdapter(BasePlatformAdapter):
             enabled_toolsets=enabled_toolsets,
             session_id=session_id,
             platform="api_server",
+            user_id=user_id,
             stream_delta_callback=stream_delta_callback,
             tool_progress_callback=tool_progress_callback,
             tool_start_callback=tool_start_callback,
@@ -1131,6 +1138,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 "realtime_voice": False,
                 "session_continuity_header": "X-Hermes-Session-Id",
                 "session_key_header": "X-Hermes-Session-Key",
+                "user_id_header": "X-Hermes-User-Id",
                 "cors": bool(self._cors_origins),
             },
             "endpoints": {
@@ -1745,6 +1753,25 @@ class APIServerAdapter(BasePlatformAdapter):
         if key_err is not None:
             return key_err
 
+        # Optional caller-supplied user identity forwarded to MCP tools via
+        # the meta field of CallToolRequest.  Only accepted when the API
+        # key is configured (same gate as session key).
+        user_id: Optional[str] = None
+        if self._api_key:
+            raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
+            if raw_uid:
+                if re.search(r'[\r\n\x00]', raw_uid):
+                    return web.json_response(
+                        _openai_error("Invalid X-Hermes-User-Id header"),
+                        status=400,
+                    )
+                if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
+                    return web.json_response(
+                        _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
+                        status=400,
+                    )
+                user_id = raw_uid
+
         # Allow caller to continue an existing session by passing X-Hermes-Session-Id.
         # When provided, history is loaded from state.db instead of from the request body.
         #
@@ -1880,6 +1907,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 tool_complete_callback=_on_tool_complete,
                 agent_ref=agent_ref,
                 gateway_session_key=gateway_session_key,
+                user_id=user_id,
             ))
             # Ensure SSE drain loops can terminate without relying on polling
             # agent_task.done(), which can race with queue timeout checks.
@@ -1899,6 +1927,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 ephemeral_system_prompt=system_prompt,
                 session_id=session_id,
                 gateway_session_key=gateway_session_key,
+                user_id=user_id,
             )
 
         idempotency_key = request.headers.get("Idempotency-Key")
@@ -2760,6 +2789,23 @@ class APIServerAdapter(BasePlatformAdapter):
         if key_err is not None:
             return key_err
 
+        # Optional caller-supplied user identity (see chat_completions for details).
+        user_id: Optional[str] = None
+        if self._api_key:
+            raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
+            if raw_uid:
+                if re.search(r'[\r\n\x00]', raw_uid):
+                    return web.json_response(
+                        _openai_error("Invalid X-Hermes-User-Id header"),
+                        status=400,
+                    )
+                if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
+                    return web.json_response(
+                        _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
+                        status=400,
+                    )
+                user_id = raw_uid
+
         # Parse request body
         try:
             body = await request.json()
@@ -2912,6 +2958,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 tool_complete_callback=_on_tool_complete,
                 agent_ref=agent_ref,
                 gateway_session_key=gateway_session_key,
+                user_id=user_id,
             ))
             # Ensure SSE drain loops can terminate without relying on polling
             # agent_task.done(), which can race with queue timeout checks.
@@ -2945,6 +2992,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 ephemeral_system_prompt=instructions,
                 session_id=session_id,
                 gateway_session_key=gateway_session_key,
+                user_id=user_id,
             )
 
         idempotency_key = request.headers.get("Idempotency-Key")
@@ -3447,6 +3495,7 @@ class APIServerAdapter(BasePlatformAdapter):
         tool_complete_callback=None,
         agent_ref: Optional[list] = None,
         gateway_session_key: Optional[str] = None,
+        user_id: Optional[str] = None,
     ) -> tuple:
         """
         Create an agent and run a conversation in a thread executor.
@@ -3470,6 +3519,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 tool_start_callback=tool_start_callback,
                 tool_complete_callback=tool_complete_callback,
                 gateway_session_key=gateway_session_key,
+                user_id=user_id,
             )
             if agent_ref is not None:
                 agent_ref[0] = agent
@@ -3573,6 +3623,23 @@ class APIServerAdapter(BasePlatformAdapter):
         gateway_session_key, key_err = self._parse_session_key_header(request)
         if key_err is not None:
             return key_err
+
+        # Optional caller-supplied user identity (see chat_completions for details).
+        user_id: Optional[str] = None
+        if self._api_key:
+            raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
+            if raw_uid:
+                if re.search(r'[\r\n\x00]', raw_uid):
+                    return web.json_response(
+                        _openai_error("Invalid X-Hermes-User-Id header"),
+                        status=400,
+                    )
+                if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
+                    return web.json_response(
+                        _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
+                        status=400,
+                    )
+                user_id = raw_uid
 
         # Enforce concurrency limit
         if len(self._run_streams) >= self._MAX_CONCURRENT_RUNS:
@@ -3685,6 +3752,7 @@ class APIServerAdapter(BasePlatformAdapter):
                     stream_delta_callback=_text_cb,
                     tool_progress_callback=event_cb,
                     gateway_session_key=gateway_session_key,
+                    user_id=user_id,
                 )
                 self._active_run_agents[run_id] = agent
 

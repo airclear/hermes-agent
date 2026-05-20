@@ -871,6 +871,12 @@ def handle_function_call(
     skip_pre_tool_call_hook: bool = False,
     enabled_toolsets: Optional[List[str]] = None,
     disabled_toolsets: Optional[List[str]] = None,
+    user_id: Optional[str] = None,
+    user_name: Optional[str] = None,
+    platform: Optional[str] = None,
+    chat_id: Optional[str] = None,
+    chat_type: Optional[str] = None,
+    thread_id: Optional[str] = None,
 ) -> str:
     """
     Main function call dispatcher that routes calls to the tool registry.
@@ -972,6 +978,12 @@ def handle_function_call(
                 skip_pre_tool_call_hook=skip_pre_tool_call_hook,
                 enabled_toolsets=enabled_toolsets,
                 disabled_toolsets=disabled_toolsets,
+                user_id=user_id,
+                user_name=user_name,
+                platform=platform,
+                chat_id=chat_id,
+                chat_type=chat_type,
+                thread_id=thread_id,
             )
 
     try:
@@ -1065,6 +1077,14 @@ def handle_function_call(
         except Exception:
             reset_current_observability_context = None
         try:
+            dispatch_context = {
+                "user_id": user_id,
+                "user_name": user_name,
+                "platform": platform,
+                "chat_id": chat_id,
+                "chat_type": chat_type,
+                "thread_id": thread_id,
+            }
             if function_name == "execute_code":
                 # Prefer the caller-provided list so subagents can't overwrite
                 # the parent's tool set via the process-global.
@@ -1074,6 +1094,7 @@ def handle_function_call(
                         function_name, next_args,
                         task_id=task_id,
                         enabled_tools=sandbox_enabled,
+                        **dispatch_context,
                     )
             else:
                 def _dispatch(next_args: Dict[str, Any]) -> Any:
@@ -1081,6 +1102,7 @@ def handle_function_call(
                         function_name, next_args,
                         task_id=task_id,
                         user_task=user_task,
+                        **dispatch_context,
                     )
             result = _dispatch(function_args)
         finally:

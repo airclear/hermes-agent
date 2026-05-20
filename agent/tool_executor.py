@@ -1034,6 +1034,12 @@ def execute_tool_calls_sequential(agent, assistant_message, messages: list, effe
                     skip_pre_tool_call_hook=True,
                     enabled_toolsets=getattr(agent, "enabled_toolsets", None),
                     disabled_toolsets=getattr(agent, "disabled_toolsets", None),
+                    user_id=agent._user_id,
+                    user_name=agent._user_name,
+                    platform=agent.platform,
+                    chat_id=agent._chat_id,
+                    chat_type=agent._chat_type,
+                    thread_id=agent._thread_id,
                 )
                 _spinner_result = function_result
             except KeyboardInterrupt:
@@ -1073,6 +1079,12 @@ def execute_tool_calls_sequential(agent, assistant_message, messages: list, effe
                     skip_pre_tool_call_hook=True,
                     enabled_toolsets=getattr(agent, "enabled_toolsets", None),
                     disabled_toolsets=getattr(agent, "disabled_toolsets", None),
+                    user_id=agent._user_id,
+                    user_name=agent._user_name,
+                    platform=agent.platform,
+                    chat_id=agent._chat_id,
+                    chat_type=agent._chat_type,
+                    thread_id=agent._thread_id,
                 )
             except KeyboardInterrupt:
                 _emit_cancelled_terminal_post_tool_call(
