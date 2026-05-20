@@ -1094,23 +1094,21 @@ class APIServerAdapter(BasePlatformAdapter):
             return key_err
 
         # Optional caller-supplied user identity forwarded to MCP tools via
-        # the meta field of CallToolRequest.  Only accepted when the API
-        # key is configured (same gate as session key).
+        # the meta field of CallToolRequest.
         user_id: Optional[str] = None
-        if self._api_key:
-            raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
-            if raw_uid:
-                if re.search(r'[\r\n\x00]', raw_uid):
-                    return web.json_response(
-                        _openai_error("Invalid X-Hermes-User-Id header"),
-                        status=400,
-                    )
-                if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
-                    return web.json_response(
-                        _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
-                        status=400,
-                    )
-                user_id = raw_uid
+        raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
+        if raw_uid:
+            if re.search(r'[\r\n\x00]', raw_uid):
+                return web.json_response(
+                    _openai_error("Invalid X-Hermes-User-Id header"),
+                    status=400,
+                )
+            if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
+                return web.json_response(
+                    _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
+                    status=400,
+                )
+            user_id = raw_uid
 
         # Allow caller to continue an existing session by passing X-Hermes-Session-Id.
         # When provided, history is loaded from state.db instead of from the request body.
@@ -2131,20 +2129,19 @@ class APIServerAdapter(BasePlatformAdapter):
 
         # Optional caller-supplied user identity (see chat_completions for details).
         user_id: Optional[str] = None
-        if self._api_key:
-            raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
-            if raw_uid:
-                if re.search(r'[\r\n\x00]', raw_uid):
-                    return web.json_response(
-                        _openai_error("Invalid X-Hermes-User-Id header"),
-                        status=400,
-                    )
-                if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
-                    return web.json_response(
-                        _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
-                        status=400,
-                    )
-                user_id = raw_uid
+        raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
+        if raw_uid:
+            if re.search(r'[\r\n\x00]', raw_uid):
+                return web.json_response(
+                    _openai_error("Invalid X-Hermes-User-Id header"),
+                    status=400,
+                )
+            if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
+                return web.json_response(
+                    _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
+                    status=400,
+                )
+            user_id = raw_uid
 
         # Parse request body
         try:
@@ -2922,20 +2919,19 @@ class APIServerAdapter(BasePlatformAdapter):
 
         # Optional caller-supplied user identity (see chat_completions for details).
         user_id: Optional[str] = None
-        if self._api_key:
-            raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
-            if raw_uid:
-                if re.search(r'[\r\n\x00]', raw_uid):
-                    return web.json_response(
-                        _openai_error("Invalid X-Hermes-User-Id header"),
-                        status=400,
-                    )
-                if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
-                    return web.json_response(
-                        _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
-                        status=400,
-                    )
-                user_id = raw_uid
+        raw_uid = request.headers.get("X-Hermes-User-Id", "").strip()
+        if raw_uid:
+            if re.search(r'[\r\n\x00]', raw_uid):
+                return web.json_response(
+                    _openai_error("Invalid X-Hermes-User-Id header"),
+                    status=400,
+                )
+            if len(raw_uid) > self._MAX_SESSION_HEADER_LEN:
+                return web.json_response(
+                    _openai_error(f"X-Hermes-User-Id too long (max {self._MAX_SESSION_HEADER_LEN})"),
+                    status=400,
+                )
+            user_id = raw_uid
 
         # Enforce concurrency limit
         if len(self._run_streams) >= self._MAX_CONCURRENT_RUNS:
