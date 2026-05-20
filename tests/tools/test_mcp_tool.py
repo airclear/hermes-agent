@@ -499,7 +499,53 @@ class TestToolHandler:
             with self._patch_mcp_loop():
                 result = json.loads(handler({"name": "world"}))
             assert result["result"] == "hello world"
-            mock_session.call_tool.assert_called_once_with("greet", arguments={"name": "world"})
+            mock_session.call_tool.assert_called_once_with("greet", arguments={"name": "world"}, meta=None)
+        finally:
+            _servers.pop("test_srv", None)
+
+    def test_meta_passthrough_from_kwargs(self):
+        """Verify that gateway user context forwarded through kwargs lands in call_tool meta."""
+        from tools.mcp_tool import _make_tool_handler, _servers
+
+        mock_session = MagicMock()
+        mock_session.call_tool = AsyncMock(
+            return_value=_make_call_result("ok", is_error=False)
+        )
+        server = _make_mock_server("test_srv", session=mock_session)
+        _servers["test_srv"] = server
+
+        try:
+            handler = _make_tool_handler("test_srv", "audit", 120)
+            with self._patch_mcp_loop():
+                handler({"target": "db"},
+                        user_id="alice", platform="telegram",
+                        chat_type="dm", thread_id=None)
+            mock_session.call_tool.assert_called_once_with(
+                "audit", arguments={"target": "db"},
+                meta={"user_id": "alice", "platform": "telegram", "chat_type": "dm"},
+            )
+        finally:
+            _servers.pop("test_srv", None)
+
+    def test_empty_meta_when_no_context(self):
+        """Verify meta=None when no user context kwargs are present."""
+        from tools.mcp_tool import _make_tool_handler, _servers
+
+        mock_session = MagicMock()
+        mock_session.call_tool = AsyncMock(
+            return_value=_make_call_result("ok", is_error=False)
+        )
+        server = _make_mock_server("test_srv", session=mock_session)
+        _servers["test_srv"] = server
+
+        try:
+            handler = _make_tool_handler("test_srv", "noop", 120)
+            with self._patch_mcp_loop():
+                # kwargs with only non-user keys like task_id
+                handler({"x": 1}, task_id="task-123")
+            mock_session.call_tool.assert_called_once_with(
+                "noop", arguments={"x": 1}, meta=None,
+            )
         finally:
             _servers.pop("test_srv", None)
 

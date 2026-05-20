@@ -2329,9 +2329,23 @@ def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float):
                 "error": f"MCP server '{server_name}' is not connected"
             }, ensure_ascii=False)
 
+        # Build MCP meta dict from gateway user context (forwarded through
+        # handle_function_call → registry.dispatch → **kwargs).  The MCP
+        # spec's RequestParams._meta field supports arbitrary keys, and the
+        # server receives them via ctx.request_context.meta.  Only include
+        # keys with non-None values.
+        _mcp_meta = {}
+        for key in ("user_id", "user_name", "platform", "chat_id", "chat_type", "thread_id"):
+            val = kwargs.get(key)
+            if val is not None:
+                _mcp_meta[key] = val
+
         async def _call():
             async with server._rpc_lock:
-                result = await server.session.call_tool(tool_name, arguments=args)
+                result = await server.session.call_tool(
+                    tool_name, arguments=args,
+                    meta=_mcp_meta if _mcp_meta else None,
+                )
             # MCP CallToolResult has .content (list of content blocks) and .isError
             if result.isError:
                 error_text = ""

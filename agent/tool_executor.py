@@ -757,6 +757,12 @@ def execute_tool_calls_sequential(agent, assistant_message, messages: list, effe
                     session_id=agent.session_id or "",
                     enabled_tools=list(agent.valid_tool_names) if agent.valid_tool_names else None,
                     skip_pre_tool_call_hook=True,
+                    user_id=agent._user_id,
+                    user_name=agent._user_name,
+                    platform=agent.platform,
+                    chat_id=agent._chat_id,
+                    chat_type=agent._chat_type,
+                    thread_id=agent._thread_id,
                 )
                 _spinner_result = function_result
             except Exception as tool_error:
@@ -777,6 +783,12 @@ def execute_tool_calls_sequential(agent, assistant_message, messages: list, effe
                     session_id=agent.session_id or "",
                     enabled_tools=list(agent.valid_tool_names) if agent.valid_tool_names else None,
                     skip_pre_tool_call_hook=True,
+                    user_id=agent._user_id,
+                    user_name=agent._user_name,
+                    platform=agent.platform,
+                    chat_id=agent._chat_id,
+                    chat_type=agent._chat_type,
+                    thread_id=agent._thread_id,
                 )
             except Exception as tool_error:
                 function_result = f"Error executing tool '{function_name}': {tool_error}"
