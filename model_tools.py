@@ -869,14 +869,14 @@ def handle_function_call(
     user_task: Optional[str] = None,
     enabled_tools: Optional[List[str]] = None,
     skip_pre_tool_call_hook: bool = False,
-    enabled_toolsets: Optional[List[str]] = None,
-    disabled_toolsets: Optional[List[str]] = None,
     user_id: Optional[str] = None,
     user_name: Optional[str] = None,
     platform: Optional[str] = None,
     chat_id: Optional[str] = None,
     chat_type: Optional[str] = None,
     thread_id: Optional[str] = None,
+    enabled_toolsets: Optional[List[str]] = None,
+    disabled_toolsets: Optional[List[str]] = None,
 ) -> str:
     """
     Main function call dispatcher that routes calls to the tool registry.

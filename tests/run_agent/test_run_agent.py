@@ -2466,6 +2466,12 @@ class TestConcurrentToolExecution:
                 api_request_id="",
                 enabled_tools=list(agent.valid_tool_names),
                 skip_pre_tool_call_hook=True,
+                user_id=agent._user_id,
+                user_name=agent._user_name,
+                platform=agent.platform,
+                chat_id=agent._chat_id,
+                chat_type=agent._chat_type,
+                thread_id=agent._thread_id,
                 enabled_toolsets=agent.enabled_toolsets,
                 disabled_toolsets=agent.disabled_toolsets,
             )
