@@ -116,6 +116,33 @@ Hermes 管执行
 - Hermes profile 是运行时产物，不是业务事实源
 - apply 过程必须支持 diff、backup、rollback、health check 和 appliedVersion
 
+### Hermes API Server 日志 Trace ID 方案
+
+文件：`docs-af/hermes-api-server-log-trace-id-plan.md`
+
+说明：
+
+- 调研 Hermes API Server 到 agent/tool/log 的日志链路现状
+- 说明仅依赖 `X-Hermes-Session-Id` 时只能做会话级弱关联
+- 建议通过上游传入的 `X-Request-Id` 做请求级日志关联
+- 给出 logging context、API Server middleware 和 executor context 传播的实施方向
+
+关键结论：
+
+- 不改上游时，可以用 `upstream_trace_id + upstream_session_id -> hermes_session_id` 做弱关联
+- 要精确到单次请求，需要把 `X-Request-Id` 注入 Hermes 日志
+- 第一阶段不引入 OpenTelemetry，先打通文本日志链路
+
+### docs-af 架构决策索引
+
+文件：`docs-af/adr-index.md`
+
+说明：
+
+- 记录 `docs-af` 下集成方案相关的架构决策
+- 当前包含 `ADR-001: API Server 日志链路使用 X-Request-Id 做请求级关联`
+- 引用 Trace ID 调研与实施方案，便于后续实现和评审追溯
+
 ## 关键设计判断
 
 ### 1. Java 是事实源
@@ -276,4 +303,3 @@ Hermes Runtime = agent 执行层
 ```
 
 Hermes Web UI 提供了可参考的实现样本，但它是单体场景下的实现。企业 Java 平台应吸收它的业务模型，重做部署边界、事实源边界和转换机制。
-
