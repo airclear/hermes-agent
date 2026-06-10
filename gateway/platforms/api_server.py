@@ -1011,6 +1011,7 @@ class APIServerAdapter(BasePlatformAdapter):
         tool_complete_callback=None,
         gateway_session_key: Optional[str] = None,
         user_id: Optional[str] = None,
+        user_id_type: Optional[str] = None,
     ) -> Any:
         """
         Create an AIAgent instance using the gateway's runtime config.
@@ -1060,6 +1061,7 @@ class APIServerAdapter(BasePlatformAdapter):
             session_id=session_id,
             platform="api_server",
             user_id=user_id,
+            user_id_type=user_id_type,
             stream_delta_callback=stream_delta_callback,
             tool_progress_callback=tool_progress_callback,
             tool_start_callback=tool_start_callback,
@@ -1810,6 +1812,15 @@ class APIServerAdapter(BasePlatformAdapter):
                 )
             user_id = raw_uid
 
+        user_id_type: Optional[str] = None
+        raw_uid_type = request.headers.get("X-Hermes-User-Id-Type", "").strip()
+        if raw_uid_type:
+            if re.search(r'[\r\n\x00]', raw_uid_type):
+                logger.warning("Invalid X-Hermes-User-Id-Type header (control characters)")
+                raw_uid_type = ""
+            elif len(raw_uid_type) <= self._MAX_SESSION_HEADER_LEN:
+                user_id_type = raw_uid_type
+
         # Allow caller to continue an existing session by passing X-Hermes-Session-Id.
         # When provided, history is loaded from state.db instead of from the request body.
         #
@@ -1946,6 +1957,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 agent_ref=agent_ref,
                 gateway_session_key=gateway_session_key,
                 user_id=user_id,
+                user_id_type=user_id_type,
             ))
             # Ensure SSE drain loops can terminate without relying on polling
             # agent_task.done(), which can race with queue timeout checks.
@@ -1966,6 +1978,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 session_id=session_id,
                 gateway_session_key=gateway_session_key,
                 user_id=user_id,
+                user_id_type=user_id_type,
             )
 
         idempotency_key = request.headers.get("Idempotency-Key")
@@ -2843,6 +2856,15 @@ class APIServerAdapter(BasePlatformAdapter):
                 )
             user_id = raw_uid
 
+        user_id_type: Optional[str] = None
+        raw_uid_type = request.headers.get("X-Hermes-User-Id-Type", "").strip()
+        if raw_uid_type:
+            if re.search(r'[\r\n\x00]', raw_uid_type):
+                logger.warning("Invalid X-Hermes-User-Id-Type header (control characters)")
+                raw_uid_type = ""
+            elif len(raw_uid_type) <= self._MAX_SESSION_HEADER_LEN:
+                user_id_type = raw_uid_type
+
         provided_session_id = request.headers.get("X-Hermes-Session-Id", "").strip()
         if provided_session_id:
             if not self._api_key:
@@ -3021,6 +3043,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 agent_ref=agent_ref,
                 gateway_session_key=gateway_session_key,
                 user_id=user_id,
+                user_id_type=user_id_type,
             ))
             # Ensure SSE drain loops can terminate without relying on polling
             # agent_task.done(), which can race with queue timeout checks.
@@ -3055,6 +3078,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 session_id=session_id,
                 gateway_session_key=gateway_session_key,
                 user_id=user_id,
+                user_id_type=user_id_type,
             )
 
         idempotency_key = request.headers.get("Idempotency-Key")
@@ -3566,6 +3590,7 @@ class APIServerAdapter(BasePlatformAdapter):
         agent_ref: Optional[list] = None,
         gateway_session_key: Optional[str] = None,
         user_id: Optional[str] = None,
+        user_id_type: Optional[str] = None,
     ) -> tuple:
         """
         Create an agent and run a conversation in a thread executor.
@@ -3590,6 +3615,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 tool_complete_callback=tool_complete_callback,
                 gateway_session_key=gateway_session_key,
                 user_id=user_id,
+                user_id_type=user_id_type,
             )
             if agent_ref is not None:
                 agent_ref[0] = agent
@@ -3710,6 +3736,15 @@ class APIServerAdapter(BasePlatformAdapter):
                 )
             user_id = raw_uid
 
+        user_id_type: Optional[str] = None
+        raw_uid_type = request.headers.get("X-Hermes-User-Id-Type", "").strip()
+        if raw_uid_type:
+            if re.search(r'[\r\n\x00]', raw_uid_type):
+                logger.warning("Invalid X-Hermes-User-Id-Type header (control characters)")
+                raw_uid_type = ""
+            elif len(raw_uid_type) <= self._MAX_SESSION_HEADER_LEN:
+                user_id_type = raw_uid_type
+
         # Enforce concurrency limit
         if len(self._run_streams) >= self._MAX_CONCURRENT_RUNS:
             return web.json_response(
@@ -3822,6 +3857,7 @@ class APIServerAdapter(BasePlatformAdapter):
                     tool_progress_callback=event_cb,
                     gateway_session_key=gateway_session_key,
                     user_id=user_id,
+                    user_id_type=user_id_type,
                 )
                 self._active_run_agents[run_id] = agent
 

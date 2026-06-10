@@ -872,6 +872,7 @@ def handle_function_call(
     enabled_tools: Optional[List[str]] = None,
     skip_pre_tool_call_hook: bool = False,
     user_id: Optional[str] = None,
+    user_id_type: Optional[str] = None,
     user_name: Optional[str] = None,
     platform: Optional[str] = None,
     chat_id: Optional[str] = None,
@@ -1108,6 +1109,7 @@ def handle_function_call(
         try:
             dispatch_context = {
                 "user_id": user_id,
+                "user_id_type": user_id_type,
                 "user_name": user_name,
                 "platform": platform,
                 "chat_id": chat_id,

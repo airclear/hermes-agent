@@ -283,6 +283,7 @@ def init_agent(
     agent.ephemeral_system_prompt = ephemeral_system_prompt
     agent.platform = platform  # "cli", "telegram", "discord", "whatsapp", etc.
     agent._user_id = user_id  # Platform user identifier (gateway sessions)
+    agent._user_id_type = user_id_type  # Identity system type (e.g., feishu_union_id)
     agent._user_id_alt = user_id_alt  # Optional stable alternate platform identifier
     agent._user_name = user_name
     agent._chat_id = chat_id
@@ -1157,6 +1158,8 @@ def init_agent(
                     # Thread gateway user identity for per-user memory scoping
                     if agent._user_id:
                         _init_kwargs["user_id"] = agent._user_id
+                    if agent._user_id_type:
+                        _init_kwargs["user_id_type"] = agent._user_id_type
                     if agent._user_id_alt:
                         _init_kwargs["user_id_alt"] = agent._user_id_alt
                     if agent._user_name:
