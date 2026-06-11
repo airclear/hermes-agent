@@ -200,6 +200,7 @@ def init_agent(
     prefill_messages: List[Dict[str, Any]] = None,
     platform: str = None,
     user_id: str = None,
+    user_id_type: str = None,
     user_id_alt: str = None,
     user_name: str = None,
     chat_id: str = None,
