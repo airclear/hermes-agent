@@ -1049,15 +1049,63 @@ MCP server 将在任务完成后自动调用 callback_url，
 - 安全模型需要仔细设计（API key 传递给第三方）
 - Session 必须在回调时仍然存在
 
-### 10.7 与其他方案的关系
+### 10.7 Webhook + Todo：互为补充
 
-方案五和方案四是互补的 fallback 关系：
+方案五的 webhook 是主路径，方案四的 todo 是降级路径。两者结合构成一个完整的可靠性模型：
 
 ```
-方案五（Webhook 回调）— 主路径，全自动
-方案四（人机协作）   — 降级路径，webhook 失败时用户手动触发
+Agent 调 MCP batch_start(params, session_id, callback_url, api_key)
+  │
+  ├── 写 todo："[in-progress] batch 任务 abc123
+  │              task_id: abc123
+  │              webhook: 已注册
+  │              提交时间: 2026-06-12 14:30"
+  │
+  └── 回用户："已提交 batch abc123，预计 2 小时。"
 
-Agent 同时做两件事：
-  1. 传 callback 参数给 MCP server（尝试方案五）
-  2. 写 todo 记录 task_id（方案四的 fallback）
+【情况 A：Webhook 成功（正常路径）】
+  MCP server 回调 → Hermes 注入消息 → Agent 被唤醒
+  Agent 看到对话历史 + 新消息 "Task abc123 completed"
+  Agent 检查 todo → 找到 abc123 → 标记 [completed]
+  Agent 那结果继续 workflow
+
+【情况 B：Webhook 失败（降级路径）】
+  用户 2 小时后回来说："batch abc123 还没好？"
+  Agent 查 todo → 找到 "[in-progress] batch abc123, task_id: abc123"
+  Agent 调 MCP batch_status(task_id="abc123") → {status: "done"}
+  Agent："已经完成了！webhook 可能没触发，但结果在这：..."
+  Agent 标记 todo [completed]，继续 workflow
 ```
+
+**Todo 在这里扮演三个角色：**
+
+| 角色 | 说明 |
+|------|------|
+| **状态记录** | 记录 task_id、提交时间、webhook 状态——跨 session 持久化 |
+| **降级 fallback** | webhook 失败时，用户/Agent 可以从 todo 中找到 task_id 手动查询 |
+| **可观测性** | 用户随时 `/todo` 看到有哪些任务在跑、哪些等待确认 |
+
+**实现要点：**
+
+Agent 需要在调用 MCP 工具时同时维护 todo。这通过 System Prompt / Skill 引导即可，不需要改代码：
+
+```markdown
+## MCP 长任务处理规则
+
+当调用 batch_start 等会启动远端长任务的 MCP 工具时：
+
+1. 将 session_id 和 callback_url 传给 MCP 工具（启用 webhook）
+2. 立即用 todo 工具记录：
+   - title: "batch 任务 {task_id}"
+   - content: 包含 task_id、提交时间、webhook 状态、预计耗时
+3. 告诉用户任务已提交
+4. 不要等待——正常结束当前轮次
+
+当 session 重新激活时（无论是 webhook 回调还是用户主动发消息）：
+1. 检查 todo 列表中的 [in-progress] 项
+2. 对每个未完成的 batch，检查是否有新消息表明已完成
+3. 如果 webhook 未触发但有 task_id，主动调用 batch_status 查询
+4. 完成后更新 todo 为 [completed]
+```
+
+这个模式不需要任何 Hermes 代码改动——todo 工具已经存在，Agent 只需要被引导正确使用它。
