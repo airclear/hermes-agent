@@ -2644,6 +2644,15 @@ def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float):
             val = kwargs.get(key)
             if val is not None:
                 _mcp_meta[key] = val
+        if "user_id" not in _mcp_meta:
+            try:
+                from gateway.session_context import get_session_env
+
+                user_id = get_session_env("HERMES_SESSION_USER_ID")
+            except Exception:
+                user_id = ""
+            if user_id:
+                _mcp_meta["user_id"] = user_id
 
         async def _call():
             async with server._rpc_lock:

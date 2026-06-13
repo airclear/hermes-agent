@@ -147,6 +147,21 @@ def _image_data_url(data: bytes, mime_type: str) -> str:
     return f"data:{mime_type};base64,{base64.b64encode(data).decode('ascii')}"
 
 
+def _extract_hermes_session_meta(kwargs: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Extract Hermes ACP extension values from request _meta."""
+    field_meta = kwargs.get("field_meta")
+    raw_meta = field_meta if field_meta is not None else kwargs.get("_meta")
+    if not isinstance(raw_meta, dict):
+        return None, None
+    hermes_meta = raw_meta.get("hermes")
+    if not isinstance(hermes_meta, dict):
+        return None, None
+
+    session_id = str(hermes_meta.get("session_id") or "").strip() or None
+    user_id = str(hermes_meta.get("user_id") or "").strip() or None
+    return session_id, user_id
+
+
 def _path_from_file_uri(uri: str) -> Path | None:
     """Convert local file URIs/paths from ACP clients into a readable Path.
 
@@ -1110,7 +1125,12 @@ class HermesACPAgent(acp.Agent):
         mcp_servers: list | None = None,
         **kwargs: Any,
     ) -> NewSessionResponse:
-        state = self.session_manager.create_session(cwd=cwd)
+        external_session_id, user_id = _extract_hermes_session_meta(kwargs)
+        state = self.session_manager.create_session(
+            cwd=cwd,
+            session_id=external_session_id,
+            user_id=user_id,
+        )
         await self._register_session_mcp_servers(state, mcp_servers)
         logger.info("New session %s (cwd=%s)", state.session_id, cwd)
         self._schedule_available_commands_update(state.session_id)
@@ -1469,7 +1489,10 @@ class HermesACPAgent(acp.Agent):
                     clear_session_vars,
                     set_session_vars,
                 )
-                session_tokens = set_session_vars(session_key=session_id)
+                session_tokens = set_session_vars(
+                    session_key=session_id,
+                    user_id=state.user_id,
+                )
             except Exception:
                 session_tokens = None
                 clear_session_vars = None  # type: ignore[assignment]

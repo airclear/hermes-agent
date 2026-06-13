@@ -173,6 +173,7 @@ class SessionState:
     session_id: str
     agent: Any  # AIAgent instance
     cwd: str = "."
+    user_id: str = ""
     model: str = ""
     history: List[Dict[str, Any]] = field(default_factory=list)
     cancel_event: Any = None  # threading.Event
@@ -207,17 +208,25 @@ class SessionManager:
 
     # ---- public API ---------------------------------------------------------
 
-    def create_session(self, cwd: str = ".") -> SessionState:
+    def create_session(
+        self,
+        cwd: str = ".",
+        *,
+        session_id: str | None = None,
+        user_id: str | None = None,
+    ) -> SessionState:
         """Create a new session with a unique ID and a fresh AIAgent."""
         import threading
 
         cwd = _translate_acp_cwd(cwd)
-        session_id = str(uuid.uuid4())
+        session_id = str(session_id or "").strip() or str(uuid.uuid4())
+        user_id = str(user_id or "").strip()
         agent = self._make_agent(session_id=session_id, cwd=cwd)
         state = SessionState(
             session_id=session_id,
             agent=agent,
             cwd=cwd,
+            user_id=user_id,
             model=getattr(agent, "model", "") or "",
             cancel_event=threading.Event(),
         )
@@ -451,6 +460,7 @@ class SessionManager:
                 db.create_session(
                     session_id=state.session_id,
                     source="acp",
+                    user_id=state.user_id or None,
                     model=model_str,
                     model_config={"cwd": state.cwd},
                 )
@@ -532,6 +542,7 @@ class SessionManager:
             session_id=session_id,
             agent=agent,
             cwd=cwd,
+            user_id=str(row.get("user_id") or ""),
             model=model or getattr(agent, "model", "") or "",
             history=history,
             cancel_event=threading.Event(),

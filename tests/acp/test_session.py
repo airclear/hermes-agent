@@ -34,8 +34,19 @@ class TestCreateSession:
         assert isinstance(state, SessionState)
         assert state.cwd == "/tmp/work"
         assert state.session_id
+        assert state.user_id == ""
         assert state.history == []
         assert state.agent is not None
+
+    def test_create_session_uses_external_session_id(self, manager):
+        state = manager.create_session(cwd="/tmp/work", session_id="ext-123")
+
+        assert state.session_id == "ext-123"
+
+    def test_create_session_stores_user_id(self, manager):
+        state = manager.create_session(cwd="/tmp/work", user_id="user-abc")
+
+        assert state.user_id == "user-abc"
 
     def test_create_session_registers_task_cwd(self, manager, monkeypatch):
         calls = []
@@ -286,6 +297,13 @@ class TestPersistence:
         mc = json.loads(row["model_config"])
         assert mc["cwd"] == "/project"
 
+    def test_create_session_persists_user_id(self, manager):
+        state = manager.create_session(cwd="/project", user_id="user-abc")
+
+        row = manager._get_db().get_session(state.session_id)
+
+        assert row["user_id"] == "user-abc"
+
     def test_get_session_restores_from_db(self, manager):
         """Simulate process restart: create session, drop from memory, get again."""
         state = manager.create_session(cwd="/work")
@@ -304,11 +322,24 @@ class TestPersistence:
         assert restored is not None
         assert restored.session_id == sid
         assert restored.cwd == "/work"
+        assert restored.user_id == ""
         assert len(restored.history) == 2
         assert restored.history[0]["content"] == "hello"
         assert restored.history[1]["content"] == "hi there"
         # Agent should have been recreated.
         assert restored.agent is not None
+
+    def test_get_session_restores_user_id_from_db(self, manager):
+        state = manager.create_session(cwd="/work", user_id="user-abc")
+        sid = state.session_id
+
+        with manager._lock:
+            del manager._sessions[sid]
+
+        restored = manager.get_session(sid)
+
+        assert restored is not None
+        assert restored.user_id == "user-abc"
 
     def test_save_session_updates_db(self, manager):
         state = manager.create_session()

@@ -238,6 +238,42 @@ class TestSessionOps:
         assert state.cwd == "/home/user/project"
 
     @pytest.mark.asyncio
+    async def test_new_session_accepts_hermes_field_meta(self, agent):
+        resp = await agent.new_session(
+            cwd="/home/user/project",
+            field_meta={"hermes": {"session_id": "ext-123", "user_id": "user-abc"}},
+        )
+
+        assert resp.session_id == "ext-123"
+        state = agent.session_manager.get_session("ext-123")
+        assert state is not None
+        assert state.user_id == "user-abc"
+
+    @pytest.mark.asyncio
+    async def test_new_session_accepts_hermes_meta_alias(self, agent):
+        resp = await agent.new_session(
+            cwd="/home/user/project",
+            _meta={"hermes": {"session_id": "ext-456", "user_id": "user-def"}},
+        )
+
+        assert resp.session_id == "ext-456"
+        state = agent.session_manager.get_session("ext-456")
+        assert state is not None
+        assert state.user_id == "user-def"
+
+    @pytest.mark.asyncio
+    async def test_new_session_ignores_irrelevant_meta(self, agent):
+        resp = await agent.new_session(
+            cwd="/home/user/project",
+            field_meta={"other": {"session_id": "ignored"}},
+        )
+
+        assert resp.session_id != "ignored"
+        state = agent.session_manager.get_session(resp.session_id)
+        assert state is not None
+        assert state.user_id == ""
+
+    @pytest.mark.asyncio
     async def test_new_session_returns_model_state(self):
         manager = SessionManager(
             agent_factory=lambda: SimpleNamespace(model="gpt-5.4", provider="openai-codex")

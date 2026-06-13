@@ -526,8 +526,9 @@ class TestToolHandler:
         finally:
             _servers.pop("test_srv", None)
 
-    def test_empty_meta_when_no_context(self):
-        """Verify meta=None when no user context kwargs are present."""
+    def test_meta_passthrough_from_session_context_user_id(self):
+        """Verify ACP ContextVar user context lands in call_tool meta."""
+        from gateway.session_context import clear_session_vars, set_session_vars
         from tools.mcp_tool import _make_tool_handler, _servers
 
         mock_session = MagicMock()
@@ -536,6 +537,55 @@ class TestToolHandler:
         )
         server = _make_mock_server("test_srv", session=mock_session)
         _servers["test_srv"] = server
+        tokens = set_session_vars(user_id="alice")
+
+        try:
+            handler = _make_tool_handler("test_srv", "audit", 120)
+            with self._patch_mcp_loop():
+                handler({"target": "db"})
+            mock_session.call_tool.assert_called_once_with(
+                "audit", arguments={"target": "db"}, meta={"user_id": "alice"}
+            )
+        finally:
+            clear_session_vars(tokens)
+            _servers.pop("test_srv", None)
+
+    def test_kwargs_user_id_wins_over_session_context_user_id(self):
+        """Verify explicit gateway kwargs are not overwritten by ContextVar fallback."""
+        from gateway.session_context import clear_session_vars, set_session_vars
+        from tools.mcp_tool import _make_tool_handler, _servers
+
+        mock_session = MagicMock()
+        mock_session.call_tool = AsyncMock(
+            return_value=_make_call_result("ok", is_error=False)
+        )
+        server = _make_mock_server("test_srv", session=mock_session)
+        _servers["test_srv"] = server
+        tokens = set_session_vars(user_id="context-user")
+
+        try:
+            handler = _make_tool_handler("test_srv", "audit", 120)
+            with self._patch_mcp_loop():
+                handler({"target": "db"}, user_id="kwarg-user")
+            mock_session.call_tool.assert_called_once_with(
+                "audit", arguments={"target": "db"}, meta={"user_id": "kwarg-user"}
+            )
+        finally:
+            clear_session_vars(tokens)
+            _servers.pop("test_srv", None)
+
+    def test_empty_meta_when_no_context(self):
+        """Verify meta=None when no user context kwargs are present."""
+        from gateway.session_context import clear_session_vars, set_session_vars
+        from tools.mcp_tool import _make_tool_handler, _servers
+
+        mock_session = MagicMock()
+        mock_session.call_tool = AsyncMock(
+            return_value=_make_call_result("ok", is_error=False)
+        )
+        server = _make_mock_server("test_srv", session=mock_session)
+        _servers["test_srv"] = server
+        tokens = set_session_vars(user_id="")
 
         try:
             handler = _make_tool_handler("test_srv", "noop", 120)
@@ -546,6 +596,7 @@ class TestToolHandler:
                 "noop", arguments={"x": 1}, meta=None,
             )
         finally:
+            clear_session_vars(tokens)
             _servers.pop("test_srv", None)
 
     def test_mcp_error_result(self):
