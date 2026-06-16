@@ -151,9 +151,13 @@ def _extract_hermes_session_meta(kwargs: dict[str, Any]) -> tuple[str | None, st
     """Extract Hermes ACP extension values from request _meta."""
     field_meta = kwargs.get("field_meta")
     raw_meta = field_meta if field_meta is not None else kwargs.get("_meta")
-    if not isinstance(raw_meta, dict):
-        return None, None
-    hermes_meta = raw_meta.get("hermes")
+    hermes_meta = None
+    if isinstance(raw_meta, dict):
+        hermes_meta = raw_meta.get("hermes")
+    elif isinstance(kwargs.get("hermes"), dict):
+        # The ACP router flattens request field_meta into keyword args:
+        # params.update(meta), so `_meta.hermes` arrives as `hermes=...`.
+        hermes_meta = kwargs.get("hermes")
     if not isinstance(hermes_meta, dict):
         return None, None
 
@@ -1126,6 +1130,21 @@ class HermesACPAgent(acp.Agent):
         **kwargs: Any,
     ) -> NewSessionResponse:
         external_session_id, user_id = _extract_hermes_session_meta(kwargs)
+        raw_meta = kwargs.get("field_meta") if kwargs.get("field_meta") is not None else kwargs.get("_meta")
+        hermes_meta = raw_meta.get("hermes") if isinstance(raw_meta, dict) else kwargs.get("hermes")
+        logger.info(
+            "ACP session/new meta: source=%s has_hermes=%s external_session_id=%s user_id_present=%s",
+            "field_meta"
+            if kwargs.get("field_meta") is not None
+            else "_meta"
+            if kwargs.get("_meta") is not None
+            else "hermes_flat"
+            if isinstance(kwargs.get("hermes"), dict)
+            else "none",
+            isinstance(hermes_meta, dict),
+            external_session_id,
+            bool(user_id),
+        )
         state = self.session_manager.create_session(
             cwd=cwd,
             session_id=external_session_id,

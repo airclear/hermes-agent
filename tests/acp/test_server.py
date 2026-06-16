@@ -262,6 +262,18 @@ class TestSessionOps:
         assert state.user_id == "user-def"
 
     @pytest.mark.asyncio
+    async def test_new_session_accepts_acp_router_flattened_meta(self, agent):
+        resp = await agent.new_session(
+            cwd="/home/user/project",
+            hermes={"session_id": "ext-789", "user_id": "user-ghi"},
+        )
+
+        assert resp.session_id == "ext-789"
+        state = agent.session_manager.get_session("ext-789")
+        assert state is not None
+        assert state.user_id == "user-ghi"
+
+    @pytest.mark.asyncio
     async def test_new_session_ignores_irrelevant_meta(self, agent):
         resp = await agent.new_session(
             cwd="/home/user/project",
@@ -1040,6 +1052,48 @@ class TestSessionConfiguration:
 
 
 class TestPrompt:
+    @pytest.mark.asyncio
+    async def test_external_session_id_reuses_persisted_history_across_acp_restarts(self, tmp_path):
+        db = SessionDB(tmp_path / "state.db")
+
+        class FakeAgent:
+            def __init__(self):
+                self.session_id = "ext-session"
+                self.model = "fake-model"
+                self.provider = "fake-provider"
+                self.base_url = None
+                self.api_mode = None
+                self._print_fn = None
+
+            def run_conversation(self, *, user_message, conversation_history, task_id, **kwargs):
+                messages = list(conversation_history or [])
+                messages.append({"role": "user", "content": user_message})
+                messages.append({"role": "assistant", "content": f"echo:{user_message}"})
+                return {"final_response": f"echo:{user_message}", "messages": messages}
+
+        manager1 = SessionManager(agent_factory=FakeAgent, db=db)
+        acp_agent1 = HermesACPAgent(session_manager=manager1)
+        resp1 = await acp_agent1.new_session(
+            cwd="/tmp",
+            hermes={"session_id": "ext-session"},
+        )
+        await acp_agent1.prompt(
+            session_id=resp1.session_id,
+            prompt=[TextContentBlock(type="text", text="turn1")],
+        )
+
+        manager2 = SessionManager(agent_factory=FakeAgent, db=db)
+        acp_agent2 = HermesACPAgent(session_manager=manager2)
+        resp2 = await acp_agent2.new_session(
+            cwd="/tmp",
+            hermes={"session_id": "ext-session"},
+        )
+
+        state2 = manager2.get_session(resp2.session_id)
+        assert state2 is not None
+        assert state2.session_id == "ext-session"
+        assert [m["content"] for m in state2.history] == ["turn1", "echo:turn1"]
+
     @pytest.mark.asyncio
     async def test_prompt_returns_refusal_for_unknown_session(self, agent):
         prompt = [TextContentBlock(type="text", text="hello")]

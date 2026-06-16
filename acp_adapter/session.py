@@ -215,12 +215,35 @@ class SessionManager:
         session_id: str | None = None,
         user_id: str | None = None,
     ) -> SessionState:
-        """Create a new session with a unique ID and a fresh AIAgent."""
+        """Create or restore an ACP session.
+
+        When an explicit ``session_id`` is supplied, prefer an existing ACP
+        session with that ID (in memory or persisted in SessionDB) so clients
+        that restart the ``hermes acp`` process between turns can continue the
+        same conversation history.
+        """
         import threading
 
         cwd = _translate_acp_cwd(cwd)
         session_id = str(session_id or "").strip() or str(uuid.uuid4())
         user_id = str(user_id or "").strip()
+
+        if session_id:
+            existing = self.get_session(session_id)
+            if existing is not None:
+                existing.cwd = cwd
+                if user_id:
+                    existing.user_id = user_id
+                _register_task_cwd(session_id, cwd)
+                self._persist(existing)
+                logger.info(
+                    "Reused ACP session %s (cwd=%s, history=%d)",
+                    session_id,
+                    cwd,
+                    len(existing.history),
+                )
+                return existing
+
         agent = self._make_agent(session_id=session_id, cwd=cwd)
         state = SessionState(
             session_id=session_id,
