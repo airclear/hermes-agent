@@ -70,6 +70,8 @@ _HERMES_CORE_TOOLS = [
     "kanban_unblock",
     # Computer use (macOS, gated on cua-driver being installed via check_fn)
     "computer_use",
+    # File delivery — 把容器内文件作为附件交付给用户下载（af 内置工具，toolset=af-deliver）
+    "deliver_file",
 ]
 
 # Webhook events may originate from untrusted third-party content (for example,
