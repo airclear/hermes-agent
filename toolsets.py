@@ -389,13 +389,18 @@ TOOLSETS = {
             "execute_code", "delegate_task",
             # Cronjob management
             "cronjob",
+            # File delivery — hand a produced file to the caller as a
+            # downloadable attachment (built-in tools/deliver_tool.py).
+            # agent-factory drives hermes via the api_server platform and
+            # relies on this to return af-file:// artifacts.
+            "deliver_file",
             # Home Assistant smart home control (gated on HASS_TOKEN via check_fn)
             "ha_list_entities", "ha_get_state", "ha_list_services", "ha_call_service",
 
         ],
         "includes": []
     },
-    
+
     "hermes-cli": {
         "description": "Full interactive CLI toolset - all default tools plus cronjob management",
         "tools": _HERMES_CORE_TOOLS,
@@ -540,6 +545,17 @@ TOOLSETS = {
     "hermes-webhook": {
         "description": "Webhook toolset - receive and process external webhook events",
         "tools": _HERMES_WEBHOOK_SAFE_TOOLS,
+        "includes": []
+    },
+
+    # File delivery — single built-in tool (tools/deliver_tool.py). Declared
+    # statically (not just via registry.register) so the platform-tool
+    # resolver in hermes_cli/tools_config.py can recover it: that loop only
+    # iterates this static dict, and without an entry here `deliver_file`
+    # shows in `/toolsets` (registry) but never gets enabled in `/tools`.
+    "af-deliver": {
+        "description": "Deliver a produced file to the caller as a downloadable attachment",
+        "tools": ["deliver_file"],
         "includes": []
     },
 
