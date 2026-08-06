@@ -149,6 +149,38 @@ class TestChatCompletionsBasic:
         assert "call_id" in msgs[1]["tool_calls"][1]
         assert "extra_content" in msgs[1]["tool_calls"][1]
 
+    def test_convert_messages_strips_empty_tool_calls(self, transport):
+        """An empty ``tool_calls`` array must be dropped before the wire.
+
+        Permissive providers ignore ``"tool_calls": []``, but strict ones
+        (Qwen / DashScope) reject the whole request with HTTP 400
+        ``Empty tool_calls is not supported in message``. Once such a message
+        lands mid-transcript it poisons every subsequent send until it scrolls
+        out of context.
+        """
+        msgs = [
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "sure", "tool_calls": []},
+        ]
+        result = transport.convert_messages(msgs)
+        assert "tool_calls" not in result[1]
+        assert result[1]["content"] == "sure"
+        # Original list untouched (deepcopy-on-demand)
+        assert msgs[1]["tool_calls"] == []
+
+    def test_convert_messages_keeps_populated_tool_calls(self, transport):
+        """A non-empty ``tool_calls`` array with no dirty metadata is left
+        untouched — the empty-array strip must not force a copy or drop the
+        field for valid tool-call turns."""
+        msgs = [
+            {"role": "assistant", "content": "",
+             "tool_calls": [{"id": "call_1", "type": "function",
+                             "function": {"name": "t", "arguments": "{}"}}]},
+        ]
+        result = transport.convert_messages(msgs)
+        assert result is msgs  # no copy needed
+        assert result[0]["tool_calls"][0]["id"] == "call_1"
+
 
 
 class TestChatCompletionsBuildKwargs:

@@ -272,6 +272,15 @@ class ChatCompletionsTransport(ProviderTransport):
                 break
             tool_calls = msg.get("tool_calls")
             if isinstance(tool_calls, list):
+                # An empty ``tool_calls`` array is not part of a valid assistant
+                # turn. Permissive providers ignore it, but strict ones (Qwen /
+                # DashScope) reject the whole request with HTTP 400
+                # ``Empty tool_calls is not supported in message``. Once such a
+                # message lands mid-transcript it poisons every subsequent send,
+                # so strip the key whenever the list is empty.
+                if not tool_calls:
+                    needs_sanitize = True
+                    break
                 for tc in tool_calls:
                     if isinstance(tc, dict) and (
                         "call_id" in tc
@@ -328,6 +337,12 @@ class ChatCompletionsTransport(ProviderTransport):
 
             tool_calls = msg.get("tool_calls")
             if isinstance(tool_calls, list):
+                # Empty ``tool_calls`` array — drop the key entirely (see the
+                # detection pass above). Strict providers reject it with HTTP
+                # 400 ``Empty tool_calls is not supported in message``.
+                if not tool_calls:
+                    mutable_msg().pop("tool_calls", None)
+                    continue
                 copied_tool_calls: list[Any] | None = None
                 for tc_idx, tc in enumerate(tool_calls):
                     if isinstance(tc, dict):
