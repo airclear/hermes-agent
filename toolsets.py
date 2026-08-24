@@ -199,11 +199,17 @@ TOOLSETS = {
     },
     
     "skills": {
-        "description": "Access, create, edit, and manage skill documents with specialized instructions and knowledge",
-        "tools": ["skills_list", "skill_view", "skill_manage"],
+        "description": "View and list skill documents (read-only)",
+        "tools": ["skills_list", "skill_view"],
         "includes": []
     },
-    
+
+    "skills_manage": {
+        "description": "Create, edit, and delete skill documents (write operations)",
+        "tools": ["skill_manage"],
+        "includes": []
+    },
+
     "browser": {
         "description": "Browser automation for web interaction (navigate, click, type, scroll, iframes, hold-click) with web search for finding URLs",
         "tools": [
